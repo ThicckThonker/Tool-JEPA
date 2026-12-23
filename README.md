@@ -1,4 +1,4 @@
-# Anticipatory simulation question answering
+# Tool-JEPA · Anticipatory simulation question answering
 
 **Evaluating Direct and Latent Fallback Predictors in Budget-Constrained, Anticipatory Tool-Based Simulation Question Answering**
 
@@ -6,7 +6,7 @@ Yuxin Zi¹ · Ashraf Abdul-Muumin² · Tarun Kumar¹ · Suparna Bhattacharya¹ �
 
 ¹ HPE Labs &nbsp; ² University of Alabama
 
-[Project website](https://kauroy1994.github.io/anticipatory-simulation-qa/) · [Choose a tool](https://kauroy1994.github.io/anticipatory-simulation-qa/#experiment) · [Compare predictors](https://kauroy1994.github.io/anticipatory-simulation-qa/#results) · [Inspect forecasts](https://kauroy1994.github.io/anticipatory-simulation-qa/#forecast)
+[Project website](https://thicckthonker.github.io/Tool-JEPA/) · [Choose a tool](https://thicckthonker.github.io/Tool-JEPA/#experiment) · [Compare predictors](https://thicckthonker.github.io/Tool-JEPA/#results) · [Inspect forecasts](https://thicckthonker.github.io/Tool-JEPA/#forecast)
 
 An agent observes a simulation and commits to at most *K* tools before it sees the question. If those tools cannot answer the question, a learned predictor supplies an estimate. We ask whether forecasting an intermediate representation helps, and how the evaluation protocol affects the answer.
 
