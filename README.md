@@ -8,13 +8,17 @@ Yuxin Zi¹ · Ashraf Abdul-Muumin² · Tarun Kumar¹ · Suparna Bhattacharya¹ �
 
 ## Research question
 
-Which properties of a simulated future can an agent reliably predict when it must select tools before seeing the question and must train and run its local models on CPUs? The two constraints interact. Acquiring an operation that computes a particular property changes both how often the agent needs a learned forecast and which properties that forecast must preserve. We study this relationship by comparing predictors on identical calls and by asking several questions about each of a separate set of future states.
+In retail fulfillment, an operator may need to know whether an item will be available at dispatch and how many units will remain after an order ships. An availability check can answer the first question while leaving the second unresolved. When the mix of questions changes, which properties can a simulation question answering (QA) agent reliably predict with the tools it selected in advance?
+
+We compare **direct and latent fallback predictors** on the same unresolved requests. In the matched single-stage comparison, direct predictors lead on discrete and text-based questions, while PCA–MLP, a latent predictor, leads on questions about future physical states. When a decision requires several answers, we also need to know how often a single forecast supplies all of them correctly.
 
 ## Experimental design
 
-### Acquisition and prediction
+### Two-stage anticipatory simulation QA
 
-An agent observes the scenario, its initial tools and the catalog of available operations. A policy selects up to *K* additional tools using either development frequencies or a language model that observes the scenario. After the agent commits to the selection, it sees the question. The executor first applies the available domain operations. If they leave the answer unresolved, the agent can invoke an installed predictor. Acquiring that operation consumes one slot when it is absent from the initial set. Without an applicable operation the agent abstains. The CPU constraint covers local fitting and inference. Language-model acquisition and the original hosted answerer use external services.
+**Stage 1. Anticipatory tool acquisition.** The agent observes the scenario, its initial tools and the catalog of available operations. It selects up to *K* additional tools before seeing the question. The frequency policy ranks operations by their use during development. The large language model (LLM) policy uses current observations to anticipate likely requests and returns an ordered list of tools. We evaluate anticipation through the selected tools. The experiment does not score independently generated questions.
+
+**Stage 2. Execution and fallback prediction.** The agent receives the question and applies the available operations. A property that these operations leave unresolved is a *residual property*. The agent invokes an available fallback predictor to estimate it. If neither route is available, the agent abstains. Acquiring a predictor consumes one slot unless the initial toolset already includes it. Local fitting and inference run on CPUs. LLM acquisition and the original hosted answerer use external services.
 
 The matrix crosses two acquisition policies, three language models, four prompt variants and budgets of 0, 1, 2, 3, 4, 6 or 10 tools. Each of 990 questions appears in 168 settings. Of 166,320 question–setting pairs, 100,296 reach a fallback. Calls are repeated observations, so they should not be treated as independent questions.
 
@@ -25,11 +29,15 @@ The matrix crosses two acquisition policies, three language models, four prompt 
 | CLEVRER | Answer about object interactions | 200 | 23,652 | Extra Trees | 28.95% |
 | SimPhysQA | Future physical state | 100 | 3,434 | PCA–MLP | 48.98% |
 
-The [primary comparison](data/accuracy.csv) holds observations, targets, readouts and training splits fixed within each domain for five single-stage models, five four-stage models and one mixed ensemble. The six original pipelines estimate the effect of replacing a complete answerer because their features or targets differ. Direct models estimate target vectors. PCA–MLP forecasts principal components with a neural network. Our compact joint-embedding predictive architecture (JEPA) learns a target representation and trains a predictor to estimate that representation from context. Both latent approaches decode their forecasts before the same scoring rule applies.
+A **direct predictor** estimates the target required by the question from the available inputs. A **latent predictor** first predicts a compact representation and then decodes it to recover the target. PCA–MLP predicts principal components with a neural network. The joint-embedding predictive architecture (JEPA) learns the representation during training. On SimPhysQA, PCA–MLP reaches 48.98% accuracy, compared with 34.83% for Extra Trees, the strongest direct predictor, and 33.02% for JEPA.
 
-### Recovering several properties from one state
+The [primary comparison](data/accuracy.csv) holds inputs, targets, answer rules and training splits fixed within each domain for five single-stage predictors, their four-stage counterparts and one mixed ensemble. The stages here refer to successive fits within a predictor. The six original pipelines use different inputs or targets and provide separate comparisons of complete answerers.
 
-The [controlled study](data/forecasts.csv) separates the information a code preserves from the information the model predicts. We encode a known future and then substitute a predicted code for that same future. Each decoder remains fixed across the two evaluations. We score 4,816 answers about 704 inventory states, 200 robotic-arm states and 200 tethered-load states. A state counts as complete only if every answer derived from it is correct.
+### Reusing one forecast across questions
+
+The separate [forecast reuse study](data/forecasts.csv) compares two latent predictors, PCA–MLP and JEPA. Each produces one forecast before seeing any questions about that state. We apply each decoder first to an encoded reference state and then to the predicted representation of the same state. This tests which properties the decoder can recover and how forecasting affects those answers.
+
+We score 4,816 questions about 704 inventory states, 200 robotic-arm states and 200 tethered-load states. **Individual accuracy** is the fraction of questions answered correctly. **Joint accuracy** is the fraction of states for which a single forecast answers every question correctly.
 
 | Tethered-load forecast | PCA–MLP | JEPA | JEPA minus PCA–MLP |
 |---|---:|---:|---:|
@@ -46,15 +54,15 @@ The [paired decoder comparison](data/load_decoder.csv) uses the same 800 questio
 | PCA–MLP, unscaled ridge | 28 | 71 | 33 | 183 | 315 |
 | JEPA, unscaled ridge | 15 | 60 | 10 | 187 | 272 |
 
-Only nine JEPA forecasts meet the angular velocity tolerance under standardized ridge. Two of those meet all four requirements. The [property counts](data/properties.csv) also support a sensitivity analysis. If the fraction of angular velocity questions is *t* and the other three properties share the remaining weight equally, the JEPA advantage in percentage points is **100 × [146(1 − t)/3 − 24t] / 200**. The sign changes near 67%. This calculation reweights the observed outcomes. The acquisition policies were evaluated separately.
+With standardized ridge decoding, JEPA answers 273 of 800 tethered-load questions correctly. Only nine of its 200 forecasts meet the angular velocity tolerance. Two answer all four questions correctly, giving 1% joint accuracy. PCA–MLP answers 151 of 800 questions correctly and has 0% joint accuracy. The [property counts](data/properties.csv) also support a sensitivity analysis. If the fraction of angular velocity questions is *t* and the other three properties share the remaining weight equally, the JEPA advantage in percentage points is **100 × [146(1 − t)/3 − 24t] / 200**. The sign changes near 67%. This calculation reweights the observed outcomes. The acquisition policies were evaluated separately.
 
-### Conditional accuracy and the performance of the agent
+### Tool selection, fallback accuracy and system accuracy
 
-Each policy encounters 83,160 cases. With four-stage JEPA, language-model acquisition yields 13,918 correct answers on 38,292 calls. Frequency-based acquisition yields 21,804 on 62,004. Adding 11,032 and 12,528 correct answers from other operations gives system accuracies of 30.00% and 41.28%, respectively. The policy with higher accuracy on its calls answers fewer questions correctly overall. The [policy comparison](data/accuracy.csv) also depends on aggregation. Language-model acquisition leads for all 17 answerers when each call counts equally. Frequency acquisition leads for 11 when each domain counts equally.
+Each policy encounters 83,160 cases. With four-stage JEPA, language-model acquisition yields 13,918 correct answers on 38,292 calls. Frequency-based acquisition yields 21,804 on 62,004. Adding 11,032 and 12,528 correct answers from other operations gives system accuracies of 30.00% and 41.28%, respectively. LLM acquisition yields higher fallback accuracy, but frequency-based acquisition answers more questions correctly overall. System accuracy counts abstentions as incorrect. The [policy comparison](data/accuracy.csv) also depends on aggregation. Language-model acquisition leads for all 17 answerers when each call counts equally. Frequency-based acquisition leads for 11 when each domain counts equally.
 
-### Model capacity and input representation
+### Successive corrections and input representations
 
-On Plancraft, fitting three additional stages to the residual target raises JEPA accuracy by 2.75 percentage points and lowers direct neural accuracy by 4.04 points. The four-stage models reuse the calls and readout of their respective first stages. Across all domains, the additional JEPA stages correct 4,284 errors and introduce 1,856. The resulting 2,428 additional answers correspond to 2.42 points over 100,296 calls and 1.46 points over 166,320 cases.
+On Plancraft, fitting three successive corrections to the initial prediction raises JEPA accuracy by 2.75 percentage points and lowers the direct MLP’s accuracy by 4.04 points. The four-stage models reuse the calls and readout of their respective first stages. Across all domains, the additional JEPA stages correct 4,284 errors and introduce 1,856. The resulting 2,428 additional correct answers correspond to 2.42 points over 100,296 calls and 1.46 points over 166,320 cases.
 
 We replay the same calls with 11 matched models. Frozen [all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2/tree/751bff37182d3f1213fa05d7196b954e230abad9) replaces signed text hashes. We pool 384-dimensional token outputs, normalize the vectors, and project them into a 64-dimensional basis fitted on development strings. The quantized ONNX file occupies 22,972,370 bytes. CLEVRER adds 32 components of motion from twelve observed frames. SimPhysQA retains the original numerical predictions. Changing the representation affects the inputs and the candidate targets. These comparisons hold the calls fixed.
 
