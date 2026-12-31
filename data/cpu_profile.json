@@ -1,0 +1,98 @@
+{
+  "cpu": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+  "os": "Windows",
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "arm": {
+    "samples": [
+      {
+        "fit_seconds": 0.34514089999720454,
+        "forecast_us": 24.05799999833107,
+        "peak_MiB": 31.37109375,
+        "parameters": 6936,
+        "weight_bytes": 55488
+      },
+      {
+        "fit_seconds": 0.29144679999444634,
+        "forecast_us": 23.28731999732554,
+        "peak_MiB": 31.34765625,
+        "parameters": 6936,
+        "weight_bytes": 55488
+      },
+      {
+        "fit_seconds": 0.3635194000089541,
+        "forecast_us": 25.596670003142208,
+        "peak_MiB": 31.33203125,
+        "parameters": 6936,
+        "weight_bytes": 55488
+      },
+      {
+        "fit_seconds": 0.3179947000462562,
+        "forecast_us": 30.77292999951169,
+        "peak_MiB": 31.46484375,
+        "parameters": 6936,
+        "weight_bytes": 55488
+      },
+      {
+        "fit_seconds": 0.45765900000697,
+        "forecast_us": 26.78711999906227,
+        "peak_MiB": 31.3515625,
+        "parameters": 6936,
+        "weight_bytes": 55488
+      }
+    ],
+    "median": {
+      "fit_seconds": 0.34514089999720454,
+      "forecast_us": 25.596670003142208,
+      "peak_MiB": 31.3515625,
+      "parameters": 6936,
+      "weight_bytes": 55488
+    }
+  },
+  "load": {
+    "samples": [
+      {
+        "fit_seconds": 0.3407623000093736,
+        "forecast_us": 22.255070001119748,
+        "peak_MiB": 31.30078125,
+        "parameters": 6940,
+        "weight_bytes": 55520
+      },
+      {
+        "fit_seconds": 0.3469224000000395,
+        "forecast_us": 23.1203600007575,
+        "peak_MiB": 31.69140625,
+        "parameters": 6940,
+        "weight_bytes": 55520
+      },
+      {
+        "fit_seconds": 0.3938184999860823,
+        "forecast_us": 27.794930001255125,
+        "peak_MiB": 31.59765625,
+        "parameters": 6940,
+        "weight_bytes": 55520
+      },
+      {
+        "fit_seconds": 0.39324499998474494,
+        "forecast_us": 26.100680005038157,
+        "peak_MiB": 31.546875,
+        "parameters": 6940,
+        "weight_bytes": 55520
+      },
+      {
+        "fit_seconds": 0.3539403000031598,
+        "forecast_us": 25.782890000846237,
+        "peak_MiB": 31.4765625,
+        "parameters": 6940,
+        "weight_bytes": 55520
+      }
+    ],
+    "median": {
+      "fit_seconds": 0.3539403000031598,
+      "forecast_us": 25.782890000846237,
+      "peak_MiB": 31.546875,
+      "parameters": 6940,
+      "weight_bytes": 55520
+    }
+  }
+}

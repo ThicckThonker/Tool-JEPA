@@ -1,0 +1,7 @@
+model,source,decoder,baseline,unit,fixed,lost,net_pp,lo_pp,hi_pp
+jepa_z8_rec1,forecast,native,pca_z8_rec0/forecast/native,individual,26,103,-9.625,-12.25,-6.75
+jepa_z8_rec1,forecast,native,pca_z8_rec0/forecast/native,joint,0,0,0.0,0.0,0.0
+jepa_z8_rec1,forecast,probe,pca_z8_rec0/forecast/probe,individual,161,39,15.25,11.621875000000001,19.003124999999955
+jepa_z8_rec1,forecast,probe,pca_z8_rec0/forecast/probe,joint,2,0,1.0,0.0,2.5
+jepa_z8_rec1,forecast,raw,pca_z8_rec0/forecast/raw,individual,53,96,-5.375,-8.625,-2.125
+jepa_z8_rec1,forecast,raw,pca_z8_rec0/forecast/raw,joint,1,1,0.0,-1.5,1.5
