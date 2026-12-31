@@ -1,53 +1,60 @@
-# Tool-JEPA · Anticipatory simulation question answering
-
-**Evaluating Direct and Latent Fallback Predictors in Budget-Constrained, Anticipatory Tool-Based Simulation Question Answering**
+# Evaluating Direct and Latent Fallback Predictors in Budget-Constrained, Anticipatory Tool-Based Simulation Question Answering
 
 Yuxin Zi¹ · Ashraf Abdul-Muumin² · Tarun Kumar¹ · Suparna Bhattacharya¹ · Kaushik Roy² · Martin Foltin¹
 
 ¹ HPE Labs &nbsp; ² University of Alabama
 
-[Project website](https://thicckthonker.github.io/Tool-JEPA/) · [Choose a tool](https://thicckthonker.github.io/Tool-JEPA/#experiment) · [Compare predictors](https://thicckthonker.github.io/Tool-JEPA/#results) · [Inspect forecasts](https://thicckthonker.github.io/Tool-JEPA/#forecast)
+[Project page](https://thicckthonker.github.io/Tool-JEPA/) · [Acquisition protocol](https://thicckthonker.github.io/Tool-JEPA/#experiment) · [Interactive figures](https://thicckthonker.github.io/Tool-JEPA/#results) · [Research data](data/) · [Reproducibility](#reproducibility)
 
-An agent observes a simulated scenario, commits to tools and only then sees the question. We study two resource constraints together. The **acquisition budget** limits the agent to at most *K* additions to its initial toolset. The **computational constraint** requires CPU-only feature extraction, training and inference for the local fallback predictors. A fallback already installed uses no additional slot. Acquiring it takes one slot. If the selected operations leave a question unresolved and the agent lacks a fallback, it abstains.
+## Research question
 
-The CPU restriction applies to local prediction. We use hosted language models separately for acquisition and the original executor’s language responses. The fixed hardware requirement permits models with different fitting times and memory footprints.
+Which properties of a simulated future can an agent reliably predict when it must select tools before seeing the question and must train and run its local models on CPUs? The two constraints interact. Acquiring an operation that computes a particular property changes both how often the agent needs a learned forecast and which properties that forecast must preserve. We study this relationship by comparing predictors on identical calls and by asking several questions about each of a separate set of future states.
 
-[Explore the CPU profile](https://thicckthonker.github.io/Tool-JEPA/#compute) · [Inspect paired changes](data/paired.csv) · [Check the decoder comparison](data/load_decoder.csv)
+## Experimental design
 
-## Reproduce the table comparisons
+### Acquisition and prediction
 
-Use Python 3.9 or newer. The analysis uses only the standard library.
-
-```bash
-git clone https://github.com/ThicckThonker/Tool-JEPA.git
-cd Tool-JEPA
-python3 verify.py
-```
-
-The script checks the primary tables against the website, recomputes weighted means within rounding tolerance, identifies the best matched predictors, checks the Plancraft boosting changes and counts policy reversals. Expect 17 primary answerers, 100,296 calls, 1,104 futures and 11 policy reversals. It also checks the additional 11 matched variants, 126 combinations of task, representation, source and decoder, and the median CPU measurements. Open [docs/index.html](docs/index.html) locally for the offline explorer.
-
-| Research question | How to read the evidence |
-|---|---|
-| Which predictor leads? | In [accuracy.csv](data/accuracy.csv), compare the five Single rows within each domain. The original pipelines differ in feature construction or targets. |
-| Does the decoder matter? | In [forecasts.csv](data/forecasts.csv), compare native and matched linear readouts separately on true encodings and forecasts. |
-| Can a forecast answer every question? | Compare Query and Future rows. For tethered load with standardized ridge, JEPA answers 273 of 800 questions correctly but completes only two of 200 four-question sets. |
-| Does tool selection affect rankings? | The last two columns of accuracy.csv subtract frequency-based selection accuracy from direct language-model selection accuracy in percentage points. The policies leave different calls unresolved. |
-| Does boosting help? | Subtract each single-stage score from its four-stage counterpart. Plancraft JEPA gains 2.75 points while the direct MLP loses 4.04 points. |
-
-## Evaluation units
+An agent observes the scenario, its initial tools and the catalog of available operations. A policy selects up to *K* additional tools using either development frequencies or a language model that observes the scenario. After the agent commits to the selection, it sees the question. The executor first applies the available domain operations. If they leave the answer unresolved, the agent can invoke an installed predictor. Acquiring that operation consumes one slot when it is absent from the initial set. Without an applicable operation the agent abstains. The CPU constraint covers local fitting and inference. Language-model acquisition and the original hosted answerer use external services.
 
 The matrix crosses two acquisition policies, three language models, four prompt variants and budgets of 0, 1, 2, 3, 4, 6 or 10 tools. Each of 990 questions appears in 168 settings. Of 166,320 question–setting pairs, 100,296 reach a fallback. Calls are repeated observations, so they should not be treated as independent questions.
 
-| Domain | Questions | Fallback calls |
-|---|---:|---:|
-| Plancraft | 496 | 51,744 |
-| ScienceWorld | 194 | 21,466 |
-| CLEVRER | 200 | 23,652 |
-| SimPhysQA | 100 | 3,434 |
+| Domain | Target of prediction | Questions | Calls | Best matched single-stage predictor | Accuracy |
+|---|---|---:|---:|---|---:|
+| Plancraft | Inventory transition | 496 | 51,744 | Multilayer perceptron | 31.74% |
+| ScienceWorld | Textual state transition | 194 | 21,466 | Ridge regression | 68.87% |
+| CLEVRER | Answer about object interactions | 200 | 23,652 | Extra Trees | 28.95% |
+| SimPhysQA | Future physical state | 100 | 3,434 | PCA–MLP | 48.98% |
 
-Pooled accuracy weights calls equally. Macro accuracy averages the four domain percentages. All accuracy columns are percentages. The separate study covers 4,816 queries about 1,104 futures. Its delta and interval columns report matched JEPA minus matched PCA–MLP in percentage points, with 95% source-group bootstrap intervals. We report differences computed before rounding.
+The [primary comparison](data/accuracy.csv) holds observations, targets, readouts and training splits fixed within each domain for five single-stage models, five four-stage models and one mixed ensemble. The six original pipelines estimate the effect of replacing a complete answerer because their features or targets differ. Direct models estimate target vectors. PCA–MLP forecasts principal components with a neural network. Our compact joint-embedding predictive architecture (JEPA) learns a target representation and trains a predictor to estimate that representation from context. Both latent approaches decode their forecasts before the same scoring rule applies.
 
-## What changes when we vary the representation?
+### Recovering several properties from one state
+
+The [controlled study](data/forecasts.csv) separates the information a code preserves from the information the model predicts. We encode a known future and then substitute a predicted code for that same future. Each decoder remains fixed across the two evaluations. We score 4,816 answers about 704 inventory states, 200 robotic-arm states and 200 tethered-load states. A state counts as complete only if every answer derived from it is correct.
+
+| Tethered-load forecast | PCA–MLP | JEPA | JEPA minus PCA–MLP |
+|---|---:|---:|---:|
+| Native | 36.12% | 26.50% | −9.625 pp |
+| Standardized ridge | 18.88% | 34.12% | +15.250 pp |
+| Unscaled ridge | 39.38% | 34.00% | −5.375 pp |
+
+The [paired decoder comparison](data/load_decoder.csv) uses the same 800 questions and the same eight-coordinate forecasts throughout. Under standardized ridge, JEPA answers 122 more questions than PCA–MLP. Its gains on position, swing angle and boundary status outweigh its deficit on angular velocity. With unscaled ridge, PCA–MLP recovers 164 additional answers and JEPA loses one on balance. The change in decoder alone reverses their ranking.
+
+| Correct answers per 200 load states | Position | Swing angle | Angular velocity | Boundary | Total |
+|---|---:|---:|---:|---:|---:|
+| PCA–MLP, standardized ridge | 0 | 0 | 33 | 118 | 151 |
+| JEPA, standardized ridge | 16 | 61 | 9 | 187 | 273 |
+| PCA–MLP, unscaled ridge | 28 | 71 | 33 | 183 | 315 |
+| JEPA, unscaled ridge | 15 | 60 | 10 | 187 | 272 |
+
+Only nine JEPA forecasts meet the angular velocity tolerance under standardized ridge. Two of those meet all four requirements. The [property counts](data/properties.csv) also support a sensitivity analysis. If the fraction of angular velocity questions is *t* and the other three properties share the remaining weight equally, the JEPA advantage in percentage points is **100 × [146(1 − t)/3 − 24t] / 200**. The sign changes near 67%. This calculation reweights the observed outcomes. The acquisition policies were evaluated separately.
+
+### Conditional accuracy and the performance of the agent
+
+Each policy encounters 83,160 cases. With four-stage JEPA, language-model acquisition yields 13,918 correct answers on 38,292 calls. Frequency-based acquisition yields 21,804 on 62,004. Adding 11,032 and 12,528 correct answers from other operations gives system accuracies of 30.00% and 41.28%, respectively. The policy with higher accuracy on its calls answers fewer questions correctly overall. The [policy comparison](data/accuracy.csv) also depends on aggregation. Language-model acquisition leads for all 17 answerers when each call counts equally. Frequency acquisition leads for 11 when each domain counts equally.
+
+### Model capacity and input representation
+
+On Plancraft, fitting three additional stages to the residual target raises JEPA accuracy by 2.75 percentage points and lowers direct neural accuracy by 4.04 points. The four-stage models reuse the calls and readout of their respective first stages. Across all domains, the additional JEPA stages correct 4,284 errors and introduce 1,856. The resulting 2,428 additional answers correspond to 2.42 points over 100,296 calls and 1.46 points over 166,320 cases.
 
 We replay the same calls with 11 matched models. Frozen [all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2/tree/751bff37182d3f1213fa05d7196b954e230abad9) replaces signed text hashes. We pool 384-dimensional token outputs, normalize the vectors, and project them into a 64-dimensional basis fitted on development strings. The quantized ONNX file occupies 22,972,370 bytes. CLEVRER adds 32 components of motion from twelve observed frames. SimPhysQA retains the original numerical predictions. Changing the representation affects the inputs and the candidate targets. These comparisons hold the calls fixed.
 
@@ -59,33 +66,9 @@ We replay the same calls with 11 matched models. Frozen [all-MiniLM-L6-v2](https
 
 On CLEVRER, pretrained text alone yields 27.73%. Adding motion changes accuracy by +7.53 points [−1.18, 16.38]. The interval for the combined change excludes zero, while the incremental motion interval includes it. Across all four domains, LLM selection leads on pooled calls for 9 of 11 matched variants and for none with equal domain weights. The primary comparison uses all 17 answerers.
 
-| Evidence | Files |
-|---|---|
-| Domain counts and paired changes | [Domain scores](data/by_domain.csv), [paired comparisons](data/paired.csv), [motion control](data/clevrer_paired.csv) |
-| Selection and coverage | [Policies](data/policies.csv), [policy gaps](data/policy_gaps.csv) |
-| Latent width, linear initialization and reconstruction weight | [State scores](data/state_scores.csv), [encoder diagnostics](data/diagnostics.csv), [property counts](data/properties.csv) |
-| Effects of decoding the same forecasts | [Paired load comparisons](data/load_decoder.csv) |
+## Local computation
 
-## Which answers can one forecast support?
-
-For the controlled study, `true` supplies an encoded reference state and `forecast` supplies a predicted code. Model identifiers record latent width after `z` and the reconstruction weight after `rec`. The linear control initializes a trainable linear encoder and decoder with PCA and uses reconstruction weight four. For PCA, `rec0` marks the absence of this training loss. The native decoder uses each model’s reconstruction map. We fit separate ridge regressions on standardized (`probe`) or unscaled (`raw`) training codes, both with penalty one.
-
-| Tethered-load forecast | PCA–MLP | JEPA | JEPA minus PCA–MLP |
-|---|---:|---:|---:|
-| Native | 36.12% | 26.50% | −9.625 pp |
-| Standardized ridge | 18.88% | 34.12% | +15.250 pp |
-| Unscaled ridge | 39.38% | 34.00% | −5.375 pp |
-
-At width eight, standardized ridge recovers 16 positions, 61 swing angles, 9 angular velocities and 187 boundary indicators from 200 JEPA forecasts. Only two forecasts pass all four tests. The product of the four observed success rates is 0.103%. The observed excess is 0.90 percentage points with a 95% trajectory bootstrap interval of [−0.09, 2.37]. Each resample retains both horizons of a trajectory and recomputes the property rates. The interval includes zero.
-
-## Measure local CPU costs
-
-The original QA studies ran on CPU-only GitHub Codespaces. The following **separate microbenchmark** reproduces the dimensions and computations of the single-stage physical JEPA with synthetic normal inputs. It requires Python and NumPy. It runs without model credentials or experiment data.
-
-```bash
-python3 -m pip install numpy==2.3.5
-python3 benchmark_cpu.py
-```
+We trained and evaluated the local predictors in CPU-only GitHub Codespaces. We measured the cost of the single-stage physical JEPA separately on synthetic arrays that match the experimental dimensions.
 
 | Workload | Parameters | Weight bytes | Fit (s) | Single forecast (µs) | Peak working set (MiB) |
 |---|---:|---:|---:|---:|---:|
@@ -96,7 +79,28 @@ python3 benchmark_cpu.py
 
 We report medians across five fresh processes per task on an Intel Core i7-8700 running Windows, Python 3.12.16 and NumPy 2.3.5. We set numerical libraries to one thread. Each fit uses 150 examples, eleven frames, eight latent coordinates, 64 hidden units, 120 epochs and batches of 32. Each timing averages 10,000 single-example predictions with native decoding after 100 warm-ups. Peak memory includes the Python process. The timings exclude simulation, feature extraction, network calls and scoring. They measure the predictor on this processor and cannot establish end-to-end deployment latency. The original Codespace runs did not log separate per-model resource costs.
 
-## Scope of this release
+## Reproducibility
+
+| Evidence | Files |
+|---|---|
+| Domain counts and paired changes | [Domain scores](data/by_domain.csv), [paired comparisons](data/paired.csv), [motion control](data/clevrer_paired.csv) |
+| Selection and coverage | [Policies](data/policies.csv), [policy gaps](data/policy_gaps.csv) |
+| Latent width, linear initialization and reconstruction weight | [State scores](data/state_scores.csv), [encoder diagnostics](data/diagnostics.csv), [property counts](data/properties.csv) |
+| Effects of decoding the same forecasts | [Paired load comparisons](data/load_decoder.csv) |
+
+For the controlled study, `true` supplies an encoded reference state and `forecast` supplies a predicted code. Model identifiers record latent width after `z` and the reconstruction weight after `rec`. The linear control initializes a trainable linear encoder and decoder with PCA and uses reconstruction weight four. For PCA, `rec0` marks the absence of this training loss. The native decoder uses each model’s reconstruction map. We fit separate ridge regressions on standardized (`probe`) or unscaled (`raw`) training codes, both with penalty one.
+
+The table checks use the Python standard library. The separate CPU benchmark requires NumPy. The following commands assume Python 3.12.
+
+```bash
+git clone https://github.com/ThicckThonker/Tool-JEPA.git
+cd Tool-JEPA
+python3 verify.py
+python3 -m pip install numpy==2.3.5
+python3 benchmark_cpu.py
+```
+
+The [verification script](verify.py) checks the website against the published aggregates, including the individual property counts and the change in ranking under reweighting. It verifies 17 primary answerers, 11 matched variants with revised features, 126 representation conditions and the CPU measurements. The [interactive figures](docs/index.html) also run offline.
 
 This package supports analysis of reported aggregates. The demo replays a fixed case. The repository excludes training data, fitted models, private logs and the original setting archive. Readers can recompute reported contrasts from counts and rerun the CPU benchmark. Regenerating individual QA predictions and bootstrap intervals requires the original simulation records and fitted models.
 

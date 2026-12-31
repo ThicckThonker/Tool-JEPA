@@ -170,3 +170,21 @@ for domain,n in [('arm',6936),('load',6940)]:
         check(close(v,median(r[k] for r in item['samples'])),k)
     check(item['median']['parameters']==n and item['median']['weight_bytes']==8*n,domain)
 print("CPU profiles, 11 matched variants, 126 state conditions and paired contrasts verified.")
+
+# Reconstruct the property comparison from the original aggregate rows.
+plot = json.loads(html.split('id="propertyData">')[1].split('</script>')[0])
+queries = ('load/position', 'load/swing_angle', 'load/angular_velocity', 'load/boundary_crossed')
+for i, decoder in enumerate(('probe', 'native', 'raw')):
+    for j, model in enumerate(('pca_z8_rec0', 'jepa_z8_rec1')):
+        group = {r['query']:r for r in properties
+                 if key(r)==('tethered_load', model, 'forecast', decoder)}
+        check(all(int(group[q]['n'])==200 for q in queries), (model, decoder))
+        check(plot[i][j]==[int(group[q]['correct']) for q in queries], (model, decoder))
+pca, jepa = plot[0]
+delta = [b-a for a, b in zip(pca, jepa)]
+other = sum(delta)-delta[2]
+check(sum(delta)==122 and delta[2]==-24, 'load property comparison')
+threshold = other / (other-3*delta[2])
+check(.669 < threshold < .670, 'weighting crossover')
+print(f"Property totals verified. Equal-weight difference {100*sum(delta)/800:.2f} pp. "
+      f"Angular velocity crossover {threshold:.2%}.")
