@@ -92,3 +92,81 @@ if len(sys.argv) > 1:
         for i, (a, b) in enumerate(zip(actual, expected)):
             check(abs(a-b) <= .00501, (name, i, a, b))
     print("All named domain scores, means and policy differences match the setting archive.")
+
+# Supplemental comparisons use matched models only. They reuse the original calls.
+from math import isclose, prod
+from statistics import median
+
+
+def records(name):
+    with (Path(__file__).parent / "data" / (name+".csv")).open(encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def close(x, y):
+    return isclose(float(x), float(y), abs_tol=1e-8)
+
+
+controls = json.loads(html.split('id="controls">')[1].split("</script>")[0])
+domain_rows = {(r['features'],r['method'],r['dataset']): r for r in records('by_domain')}
+policies = {(r['features'],r['method'],r['policy']): r for r in records('policies')}
+gaps = {(r['features'],r['method']): r for r in records('policy_gaps')}
+check(len(controls['modern']) == len(controls['keys']) == 11, 'matched variants')
+for i, (method, scores) in enumerate(zip(controls['keys'],controls['modern'])):
+    check(scores[0] == rows[i+6][0], method)
+    for features in ('original_features','pretrained'):
+        results = [domain_rows[features,method,d] for d in data['domains']]
+        check([int(r['calls']) for r in results] == calls, method)
+        rates = [100*int(r['correct_calls'])/int(r['calls']) for r in results]
+        hits = sum(int(r['correct_calls']) for r in results)
+        a,b = [policies[features,method,p] for p in ('direct','frequency')]
+        check(int(a['correct_calls'])+int(b['correct_calls']) == hits, method)
+        check([int(a['calls']),int(b['calls'])] == [38292,62004], method)
+        diff = [float(a[k])-float(b[k]) for k in ('pooled_pct','macro_pct','system_pct')]
+        for d,k in zip(diff,('pooled','macro','system')):
+            check(close(d,gaps[features,method]['llm_minus_frequency_'+k+'_pp']),method)
+        actual = rates+[100*hits/sum(calls),sum(rates)/4]+diff[:2]
+        if features == 'pretrained':
+            check(all(close(x,y) for x,y in zip(actual,scores[1:])), method)
+        else:
+            check(all(abs(x-y)<=.00501 for x,y in zip(actual,rows[i+6][1:])),method)
+check(sum(s[7]>0 for s in controls['modern']) == 9 and
+      all(s[8]<0 for s in controls['modern']), 'pretrained policy comparison')
+for name in ('paired','load_decoder','clevrer_paired'):
+    for r in records(name):
+        n = int(r['calls']) if 'calls' in r else (800 if r['unit']=='individual' else 200)
+        check(close(100*(int(r['fixed'])-int(r['lost']))/n,r['net_pp']),r)
+        check(float(r['lo_pp'])<=float(r['hi_pp']),r)
+states = records('state_scores')
+properties = records('properties')
+key = lambda r: (r['domain'], r['model'], r['source'], r['decoder'])
+index = {key(r):r for r in states}
+check(len(index)==len(states)==126,'state grid')
+for r in states:
+    properties_here = [q for q in properties if key(q)==key(r)]
+    check(sum(int(q['correct']) for q in properties_here)==int(r['correct']),key(r))
+    check(sum(int(q['n']) for q in properties_here)==int(r['queries']),key(r))
+    check(close(100*int(r['complete'])/int(r['futures']),r['joint_pct']),key(r))
+    check(close(100*prod(int(q['correct'])/int(q['n']) for q in properties_here),
+                r['independent_pct']),key(r))
+    check(close(100*int(r['correct'])/int(r['queries']),r['individual_pct']),key(r))
+for a in controls['study']:
+    check(a[4:]==[int(index[tuple(a[:4])][k]) for k in ('correct','queries','complete','futures')],a)
+for domain in ('robotic_arm','tethered_load'):
+    r = next(r for r in records('diagnostics') if r['domain']==domain and r['model']=='jepa_z8_rec1')
+    check(int(r['train_rank'])==8,domain)
+load = index['tethered_load','jepa_z8_rec1','forecast','probe']
+check(int(load['complete'])==2 and float(load['gap_lo'])<0<float(load['gap_hi']),'load interval')
+for r in records('load_decoder'):
+    field = 'individual_pct' if r['unit']=='individual' else 'joint_pct'
+    x,y=[float(index['tethered_load',m,'forecast',r['decoder']][field])
+         for m in ('jepa_z8_rec1','pca_z8_rec0')]
+    check(close(x-y,r['net_pp']),r)
+profile = json.loads((Path(__file__).parent/'data/cpu_profile.json').read_text())
+for domain,n in [('arm',6936),('load',6940)]:
+    item=profile[domain]
+    check(len(item['samples'])==5,domain)
+    for k,v in item['median'].items():
+        check(close(v,median(r[k] for r in item['samples'])),k)
+    check(item['median']['parameters']==n and item['median']['weight_bytes']==8*n,domain)
+print("CPU profiles, 11 matched variants, 126 state conditions and paired contrasts verified.")
