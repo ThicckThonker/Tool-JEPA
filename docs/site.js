@@ -26,7 +26,7 @@ function demo(focus=false){
   for(const k of ['state','boundary'])$(k).setAttribute('aria-pressed',String(k===id));
   $('commit').disabled=false;
   $('commit').onclick=()=>{
-   const message=id==='state'?'The state readout supplies the correct angular velocity of 0.430197 rad/s.':$('installed').checked?'The boundary check cannot measure angular velocity. A direct predictor returns 0.387407 rad/s, outside tolerance for 0.430197 rad/s.':'The boundary check cannot measure angular velocity. With no predictor available, the agent abstains.';
+   const message=id==='state'?'The state readout supplies the correct angular velocity of 0.430197 rad/s.':$('installed').checked?'The boundary check cannot measure angular velocity. The agent must use the available fallback predictor. Figure 1 gives the reference value of 0.430197 rad/s and reports no prediction for this case.':'The boundary check cannot measure angular velocity. With no predictor available, the agent abstains.';
    $('case').innerHTML='<span class="eyebrow">'+$(id).textContent+' selected</span><strong tabindex="-1" id="reveal">What is the angular velocity at one second?</strong><p>'+message+'</p><button id="reset">Try again ↺</button> <a href="'+document.querySelector('a[href$="overview.svg"]').href+'">Figure 1 ↗</a>';
    $('reset').onclick=()=>demo(true);$('reveal').focus({preventScroll:true});
   }
@@ -126,14 +126,14 @@ function weights(){
  $('weighted').innerHTML=bar('PCA–MLP',p,green,100,p.toFixed(3)+'%')+bar('JEPA',j,blue,100,j.toFixed(3)+'%')+'<b>JEPA minus PCA–MLP &nbsp; '+(j>=p?'+':'')+(j-p).toFixed(3)+' pp</b>';
 }
 listen('share',weights,'input');$('propertyDecoder').onchange=weights;$('equal').onclick=()=>{$('share').value=25;weights()};
-const headers={"policy_outcomes":"predictor,policy,n,correct,wrong,unanswered,invalid,calls,fallback_correct,returned,coverage_pct,precision_pct,recall_pct,micro_F1_pct","cpu_matched":"predictor,fit_cpu_s,peak_fit_MiB,forecast_cpu_us,calls,correct,accuracy_pct,direct_cpu_us_per_request,frequency_cpu_us_per_request","cpu_workloads":"predictor,dataset,fit_cpu_s,peak_fit_MiB,forecast_cpu_us,calls,correct,direct_calls,frequency_calls","selection_replay":"dataset,budget,uncommon_share_pct,validation,frequency_pct,direct_llm_pct,predicted_questions_pct","slot_cost":"slots,requests_per_policy,direct_four_stage_jepa_cpu_us,combined_calls,combined_jepa_system_pct,combined_original_system_pct","slot_outcomes":"budget,policy,n,correct,wrong,unanswered,invalid,calls,fallback_correct,returned","reliability":"policy,gate,predictor,n,correct,wrong,unanswered,invalid,calls,fallback_correct,returned,coverage_pct,precision_pct,recall_pct,micro_F1_pct","properties":"domain,model,source,decoder,query,correct,n,accuracy_pct"};
+const headers={"boosting":"dataset,extra_trees_pp,ridge_pp,mlp_pp,pca_mlp_pp,jepa_pp,jepa_fixed,jepa_lost,jepa_ci_low_pp,jepa_ci_high_pp,jepa_system_pp","mixed_stages":"dataset,stage_sequence,mixed_pct,jepa_four_stage_pct,mixed_minus_jepa_pp,ci_low_pp,ci_high_pp","acquisition_prompts":"policy,model,guidance,requests,returned,abstentions,format_errors,returned_k6,returned_k10,change_k10_minus_k6","policy_outcomes":"predictor,policy,n,correct,wrong,unanswered,invalid,calls,fallback_correct,returned,coverage_pct,precision_pct,recall_pct,micro_F1_pct","cpu_matched":"predictor,fit_cpu_s,peak_fit_MiB,forecast_cpu_us,calls,correct,accuracy_pct,direct_cpu_us_per_request,frequency_cpu_us_per_request","cpu_workloads":"predictor,dataset,fit_cpu_s,peak_fit_MiB,forecast_cpu_us,calls,correct,direct_calls,frequency_calls","selection_replay":"dataset,budget,uncommon_share_pct,validation,frequency_pct,direct_llm_pct,predicted_questions_pct","slot_cost":"slots,requests_per_policy,direct_four_stage_jepa_cpu_us,combined_calls,combined_jepa_system_pct,combined_original_system_pct","slot_outcomes":"budget,policy,n,correct,wrong,unanswered,invalid,calls,fallback_correct,returned","reliability":"policy,gate,predictor,n,correct,wrong,unanswered,invalid,calls,fallback_correct,returned,coverage_pct,precision_pct,recall_pct,micro_F1_pct","properties":"domain,model,source,decoder,query,correct,n,accuracy_pct"};
 function download(name,header,rows){
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([[header,...rows.map(x=>x.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(','))].join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}));
  a.download=name+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2500);
 }
 $('csv').onclick=()=>{const pre=$('features').value==='pretrained';download(pre?'pretrained_accuracy':'accuracy','answerer,Plancraft,ScienceWorld,CLEVRER,SimPhysQA,pooled_pct,macro_pct,policy_pooled_pp,policy_macro_pp',pre?controls.modern:data.models)};
-for(const b of $('downloads').querySelectorAll('button'))b.onclick=()=>download(b.dataset.file,headers[b.dataset.file],db[b.dataset.file]);
+for(const b of document.querySelectorAll('button[data-file]'))b.onclick=()=>download(b.dataset.file,headers[b.dataset.file],db[b.dataset.file]);
 
 function markTables(){
  for(const box of document.querySelectorAll('.scroll')){
