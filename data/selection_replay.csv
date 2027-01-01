@@ -1,0 +1,13 @@
+dataset,budget,uncommon_share_pct,validation,frequency_pct,direct_llm_pct,predicted_questions_pct
+Plancraft,all,observed,strict,43.53158602,43.11155914,43.35797491
+ScienceWorld,all,observed,strict,63.74570447,63.43069874,63.43069874
+CLEVRER,all,observed,strict,21.00000000,21.00000000,21.00000000
+SimPhysQA,all,observed,strict,55.83333333,41.38888889,44.38888889
+pooled,all,observed,strict,44.18350168,42.45230079,42.87878788
+pooled,all,0,strict,49.43924868,47.30423308,47.78789433
+pooled,all,25,strict,44.82571157,43.18098047,43.59522866
+pooled,all,50,strict,40.21217447,39.05772787,39.40256298
+pooled,all,75,strict,35.59863736,34.93447526,35.20989731
+pooled,all,100,strict,30.98510026,30.81122266,31.01723163
+pooled,1,100,strict,30.18418618,30.77062512,31.01723163
+pooled,all,observed,allow_surrounding_prose,44.18350168,43.88327722,43.83277217
