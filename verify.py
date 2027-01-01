@@ -356,3 +356,54 @@ for p in pairs:
     check(abs(values[p["first"]]-values[p["second"]]-estimate) <= .011,p)
     check(float(p["low_pp"]) <= estimate <= float(p["high_pp"]),p)
 print("Verified the interactive data, 165 CPU timings, 22 combinations, slot counts and paired estimates.")
+
+# Tables 12–14 use the original features and the slot-limited evaluation.
+boosting = {row["dataset"]: row for row in records("boosting")}
+mixed = {row["dataset"]: row for row in records("mixed_stages")}
+check(set(boosting) == set(mixed) == set(data["domains"]), "boosting domains")
+for ds, row in boosting.items():
+    def primary(model):
+        return domain_rows["original_features", model, ds]
+
+    for key in ("extra_trees", "ridge", "neural_mlp", "pca_mlp", "jepa"):
+        before, after = primary("single_" + key), primary("boost_" + key)
+        delta = float(after["accuracy_pct"]) - float(before["accuracy_pct"])
+        field = "mlp" if key == "neural_mlp" else key
+        check(round(delta, 2) == float(row[field + "_pp"]), (ds, key))
+    base, full = primary("single_jepa"), primary("boost_jepa")
+    gain = int(row["jepa_fixed"]) - int(row["jepa_lost"])
+    check(gain == int(full["correct_calls"]) - int(base["correct_calls"]), ds)
+    check(round(100 * gain / int(full["cases"]), 2) == float(row["jepa_system_pp"]), ds)
+    check(float(row["jepa_ci_low_pp"]) <= float(row["jepa_pp"]) <= float(row["jepa_ci_high_pp"]), ds)
+    m = mixed[ds]
+    seq = m["stage_sequence"].split(" | ")
+    check(len(seq) == (2 if ds == "SimPhysQA" else 1), ds)
+    for branch in seq:
+        stages = branch.split(": ")[-1].split()
+        check(len(stages) == 4 and set(stages) <= set("RTMJ"), branch)
+    a, b = float(primary("boost_mixed")["accuracy_pct"]), float(full["accuracy_pct"])
+    check(round(a, 2) == float(m["mixed_pct"]) and round(b, 2) == float(m["jepa_four_stage_pct"]), ds)
+    check(round(a - b, 2) == float(m["mixed_minus_jepa_pp"]), ds)
+    check(float(m["ci_low_pp"]) <= a - b <= float(m["ci_high_pp"]), ds)
+
+prompts = records("acquisition_prompts")
+models = {r["policy"]: r for r in records("coverage_model")}
+grid = {(model, guidance) for model in models if model != "Frequency"
+        for guidance in ("none", "answer_only", "acquisition_only", "both")}
+check(len(prompts) == 24, "prompt grid")
+for side in ("direct", "frequency"):
+    block = [r for r in prompts if r["policy"] == side]
+    check({(r["model"], r["guidance"]) for r in block} == grid, side)
+    for r in block:
+        check(sum(int(r[f]) for f in ("returned", "abstentions", "format_errors")) ==
+              int(r["requests"]) == 6930, r)
+        check(int(r["returned_k10"]) - int(r["returned_k6"]) == int(r["change_k10_minus_k6"]), r)
+    for model in sorted({r["model"] for r in block}):
+        group = [r for r in block if r["model"] == model]
+        ref = models[model if side == "direct" else "Frequency"]
+        for field in ("requests", "abstentions", "format_errors"):
+            check(sum(int(r[field]) for r in group) == int(ref[field]), (model, field))
+    for k in ("6", "10"):
+        expected = next(x["returned"] for x in split if x["policy"] == side and x["budget"] == k)
+        check(sum(int(r["returned_k" + k]) for r in block) == int(expected), (side, k))
+print("Verified Tables 12–14 against domain, model and slot totals.")

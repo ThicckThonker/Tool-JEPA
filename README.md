@@ -237,6 +237,7 @@ The [data guide](data/README.md) maps the manuscript tables to the archived aggr
 | Evidence | Files |
 |---|---|
 | Domain counts and paired changes | [Domain scores](data/by_domain.csv), [paired comparisons](data/paired.csv), [motion control](data/clevrer_paired.csv) |
+| Appendix Tables 12–14 | [Four stages versus one](data/boosting.csv), [mixed ensemble versus four-stage JEPA](data/mixed_stages.csv), [acquisition by model and prompt](data/acquisition_prompts.csv) |
 | Controlled tool-selection replay | [System accuracy by dataset, mix and validation rule](data/selection_replay.csv) |
 | CPU profiles and demand | [Eleven matched predictors](data/cpu_matched.csv), [workload timings and call counts](data/cpu_workloads.csv) |
 | Answer reliability | [Counts and metrics with fallback on and off](data/reliability.csv) |
@@ -258,6 +259,6 @@ python3 benchmark_cpu.py
 
 The [verification script](verify.py) checks the website against the published aggregates, including the controlled tool-selection replay, the individual property counts and the change in ranking under reweighting. It verifies 17 primary answerers, 11 matched variants with revised features, 126 representation conditions, CPU demand under each policy and the reliability metrics. The [interactive figures](docs/index.html) also run offline.
 
-This package supports analysis of reported aggregates. The demo replays a fixed case. The repository excludes training data, fitted models, private logs and the original setting archive. Readers can recompute reported contrasts from counts and rerun the synthetic timing control. Regenerating individual QA predictions and bootstrap intervals requires the original simulation records and fitted models.
+This package supports analysis of reported aggregates. The demo illustrates the tool choice in Figure 1. It reports the reference angular velocity and shows when prediction is required or the agent must abstain. The repository excludes training data, fitted models, private logs and the original setting archive. Readers can recompute reported contrasts from counts and rerun the synthetic timing control. Regenerating individual QA predictions and bootstrap intervals requires the original simulation records and fitted models.
 
 With an existing experiment export, run `python3 verify.py ICWM_2027_results.zip`. The optional check reads `matched_backup_by_setting.csv` and compares each named predictor’s domain scores, pooled and macro accuracy, and both policy gaps with the reported values. The required identifiers are dataset, model, prompt, budget, policy and gate. Each row also supplies calls and per-predictor correct counts.
