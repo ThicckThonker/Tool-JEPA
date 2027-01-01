@@ -1,0 +1,5 @@
+policy,requests,abstentions,format_errors,coverage_pct
+GPT-4.1,27720,9378,22,66.09
+GPT-4.1-mini,27720,8298,0,70.06
+Llama-3.3-70B,27720,5688,8068,50.38
+Frequency,27720,1844,0,93.35

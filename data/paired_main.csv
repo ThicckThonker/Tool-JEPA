@@ -1,0 +1,8 @@
+study,scope,first,second,groups,estimate_pp,low_pp,high_pp,draws,seed
+replay,Observed,Frequency,Predicted questions,574,1.30,0.83,1.79,10000,4102
+replay,Observed,Frequency,Direct LLM,574,1.73,1.15,2.34,10000,4102
+replay,Observed,Predicted questions,Direct LLM,574,0.43,0.25,0.62,10000,4102
+single_stage,Plancraft,MLP,PCA–MLP,289,1.16,-2.92,5.19,5000,4103
+single_stage,ScienceWorld,Ridge,JEPA,100,8.57,2.04,15.22,5000,4103
+single_stage,CLEVRER,Extra Trees,PCA–MLP,100,5.32,-2.65,12.72,5000,4103
+single_stage,SimPhysQA,PCA–MLP,Extra Trees,40,14.15,3.60,25.71,5000,4103
