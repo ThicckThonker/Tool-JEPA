@@ -6,6 +6,21 @@ Yuxin Zi¹ · Ashraf Abdul-Muumin² · Tarun Kumar¹ · Suparna Bhattacharya¹ �
 
 [Project page](https://thicckthonker.github.io/Tool-JEPA/) · [Acquisition protocol](https://thicckthonker.github.io/Tool-JEPA/#experiment) · [Controlled replay](https://thicckthonker.github.io/Tool-JEPA/#selection) · [Reliability](https://thicckthonker.github.io/Tool-JEPA/#policy) · [CPU profiles](https://thicckthonker.github.io/Tool-JEPA/#compute) · [Interactive figures](https://thicckthonker.github.io/Tool-JEPA/#results) · [Research data](data/) · [Reproducibility](#reproducibility)
 
+Tool-JEPA evaluates how an agent’s choice of tools changes which questions it must answer by prediction. It compares recorded policies and predictors under tool-slot limits and estimates how much CPU time each combination would require. The CPU allowance is applied retrospectively.
+
+| Study | Unit of evaluation | Main finding |
+|---|---|---|
+| [Controlled replay](https://thicckthonker.github.io/Tool-JEPA/#selection) | 35,640 cases per policy, 574 source groups | Frequency leads on the observed mix. SimPhysQA accounts for 88.6% of the lead over predicted questions. |
+| [Slot-limited fallback](https://thicckthonker.github.io/Tool-JEPA/#policy) | 83,160 requests per policy | Frequency with four-stage JEPA returns 9,382 more correct and 16,540 more wrong answers than direct selection. |
+| [CPU profiles](https://thicckthonker.github.io/Tool-JEPA/#compute) | 11 matched predictors, 5 workloads, 3 trials each | At 100 µs of mean forecast CPU time per incoming request, three of 22 combinations fit the illustrative budget. |
+| [Forecast reuse](https://thicckthonker.github.io/Tool-JEPA/#forecast) | 4,816 questions over 1,104 states | For the load, standardized ridge yields 273 correct answers for JEPA but only two complete forecasts in 200 states. |
+
+<details><summary>Manuscript abstract</summary>
+
+In live operations such as retail fulfillment, operators need rapid answers to changing *what-if* questions without rebuilding query scripts on the fly. Simulation question answering agents use simulator states to answer these questions. When an agent has limited tool slots and must choose tools before a question arrives, its choices determine which requests require additional computation. We study how tool selection affects answer reliability and the CPU time needed for fallback prediction. We compare selection by historical frequency, direct selection from observations and selection guided by predicted questions. For unresolved requests, we compare two types of fallback predictors. Direct predictors estimate the target required by the question from the available inputs. Latent predictors first predict a compact representation and then decode the target from it. Across four benchmarks, frequency-based selection leads on the observed question mix when all policies can use the same fallback. Both observation-based policies narrow the gap as more questions require operations that were uncommon during development. When acquiring the fallback can cost a slot, frequency-based selection returns more correct answers overall than direct selection. It also uses more fallback computation and has a higher error rate among returned answers. A latent predictor uses the least CPU time per forecast in separate timing experiments. Direct predictors lead on discrete and text questions in matched single-stage comparisons, while a latent predictor leads on physical questions. Reusing a forecast can reduce computation, yet higher average accuracy can conceal errors in a property essential to a decision. Agents should select tools and predictors together, accounting for CPU cost and how reliably they supply all the answers a decision requires.
+
+</details>
+
 ## Research questions
 
 In retail fulfillment, an operator may need to know whether an item will be available at dispatch and how many units will remain after an order ships. An availability check can answer the first question while leaving the second unresolved.
@@ -16,9 +31,9 @@ In retail fulfillment, an operator may need to know whether an item will be avai
 
 ## Contributions
 
-**Computational consequences of tool selection.** We show how selection changes both the frequency and the composition of fallback requests. When fallback access competes for a slot, selection by historical frequency improves coverage and overall accuracy over direct selection, yet lowers precision and increases estimated CPU demand. With guaranteed fallback, both observation-based policies approach frequency-based selection as uncommon operations become more prevalent.
+**Connecting tool selection to CPU demand and reliability.** We separate the fraction of requests requiring prediction from the CPU cost of each forecast. This distinction explains how selection by historical frequency can yield more correct answers overall while consuming more CPU time and increasing the error rate among returned answers.
 
-**Choosing a fallback predictor.** Among matched predictors, the predictor with the lowest CPU cost per forecast differs from the one with the highest pooled accuracy. Direct predictors lead on discrete and text questions and a latent predictor leads on physical questions in single-stage comparisons. For the tethered load, one predictor answers more questions correctly overall yet estimates angular velocity less reliably. This reversal shows why evaluating reuse requires both property-specific and joint accuracy.
+**Assessing whether a forecast supports a decision.** We distinguish accuracy on individual questions from the probability that one forecast supplies every required answer. On a tethered load, a gain in overall accuracy conceals a loss on angular velocity. Changing how we recover physical quantities from the same forecasts can also reverse the ranking of the predictors.
 
 ## Two-stage anticipatory simulation QA
 
@@ -26,11 +41,11 @@ In retail fulfillment, an operator may need to know whether an item will be avai
 
 **Stage 2. Execution and fallback prediction.** After the question arrives, the agent runs the available operations. If they leave a property unresolved, the agent uses an available fallback predictor or abstains. A returned tool answer stands even if it is incorrect. The controlled tool-selection replay guarantees fallback access. In the separate fallback study, acquiring a predictor costs one slot unless the initial toolset already includes it. Local fitting and inference run on CPUs. LLM tool selection and the original hosted answerer use external services.
 
-[![Figure 1. Both fallback predictors estimate the future physical state before angular velocity is read out.](docs/figure-1.png)](docs/figure-1.png)
+[![Figure 1. One-slot tool selection, the cost of fallback and the reliability of a shared forecast.](docs/overview.svg)](docs/overview.svg)
 
-**Figure 1.** With one available slot, a state readout supplies angular velocity at one second. A boundary check leaves it unresolved. The lower panels show how additional prediction stages, decoding, joint accuracy and the weighting of calls affect the comparison. [Try this case](https://thicckthonker.github.io/Tool-JEPA/#demo).
+**Figure 1.** With one available slot, a state readout supplies angular velocity at one second. A boundary check leaves it unresolved. The lower panels compare forecast CPU demand under two policies and individual versus joint accuracy in a separate reuse study. [Try this case](https://thicckthonker.github.io/Tool-JEPA/#demo).
 
-[![Figure 2. Tool selection, fallback prediction and the separate test of forecast reuse.](docs/figure-2.png)](docs/figure-2.png)
+[![Figure 2. Tool selection, fallback prediction and the separate test of forecast reuse.](docs/protocol.svg)](docs/protocol.svg)
 
 **Figure 2.** The initial tools stay fixed. The guaranteed set H contains the fallback in the controlled replay and is empty in the fallback study. Selection determines how often the predictor runs. Its cost per forecast and the number of calls determine mean forecast CPU time per request.
 
@@ -50,17 +65,19 @@ All three policies return an answer on every request in the controlled replay, s
 | SimPhysQA | 55.83% | 41.39% | 44.39% |
 | Pooled | 44.18% | 42.45% | 42.88% |
 
+**Where the lead comes from.** In the controlled replay, frequency exceeds predicted questions by 1.30 percentage points [0.83, 1.79] and direct LLM selection by 1.73 [1.15, 2.34]. SimPhysQA requires both motion simulation and the requested readout. Frequency covers the required operations in 89.58% of its cases, predicted questions in 46.36%, and direct selection in 40.11%. These 100 questions account for 88.6% and 84.3% of the respective pooled gaps. With SimPhysQA excluded the leads fall to 0.17 and 0.30 points. Tool coverage by itself does not guarantee an answer, as CLEVRER illustrates.
+
 We kept the original tool menus and prompts. Both LLM policies had to return a JSON object with a list of string identifiers. We accepted enclosing code fences and checked only the ranking. An invalid response added no tools and received no retry. We removed duplicates, ineligible operations and the fallback before applying the budget. For frequency ties at the cutoff, we averaged over all equally likely tied subsets. Questions and tool links were generated jointly with the ranking. We score the agent’s answers to the actual questions.
 
 A question requires an uncommon operation if at least one required operation occurs in fewer than 20% of development questions for its catalog. We identified 287 such questions. We varied their share within each dataset while preserving the dataset’s overall weight and keeping selections and answers fixed.
 
-[![Figure 3. Both observation-based policies narrow the accuracy gap with frequency as more questions require uncommon operations.](docs/figure-3.png)](docs/figure-3.png)
+[![Figure 3. Both observation-based policies narrow the accuracy gap with frequency as more questions require uncommon operations.](docs/shift.svg)](docs/shift.svg)
 
 **Figure 3.** Accuracy relative to frequency-based selection, averaged across the six budgets, three LLMs and two acquisition prompt conditions. [Reported system accuracies](data/selection_replay.csv) include the observed mix, the five reweighted mixes, the one-slot comparison and the validation sensitivity check.
 
 As the share rose from 0% to 100%, absolute accuracy fell for all three policies. Relative to frequency, selection guided by predicted questions gained 1.68 percentage points (95% interval 1.06 to 2.32) and direct LLM selection gained 1.96 (1.20 to 2.76). The difference in these changes was −0.28 points (−0.63 to 0.09). Both policies narrowed the gap. The comparison does not establish an additional benefit from predicting questions. Intervals use 10,000 paired bootstrap samples of source groups within datasets.
 
-With one slot and only questions requiring uncommon operations, predicted questions yielded 31.02% accuracy, direct LLM selection 30.77% and frequency 30.18%. Two smelting questions and one robotic-arm question accounted for the differences. On the observed mix across budgets, accepting a single JSON object surrounded by prose changed the advantage over direct LLM selection from +0.43 to −0.05 points (95% interval −0.16 to 0.06).
+With one slot and only questions requiring uncommon operations, predicted questions yielded 31.02% accuracy, direct LLM selection 30.77% and frequency 30.18%. Two smelting questions and one robotic-arm question accounted for most of the difference. On the observed mix across budgets, accepting a single JSON object surrounded by prose changed the advantage over direct LLM selection from +0.43 [0.25, 0.62] to −0.05 points (95% interval −0.16 to 0.06).
 
 ### Coverage and errors with limited tool slots
 
@@ -81,11 +98,27 @@ Coverage measures the fraction of requests answered. Precision measures the frac
 
 With fallback enabled, frequency-based selection returns 9,382 more correct answers and 16,540 more wrong answers than direct LLM selection. Coverage rises by 31.17 percentage points and recall by 11.28, while precision falls by 4.03 and micro F1 rises by 5.70. Most of the additional correct answers come from requests that direct selection leaves unanswered.
 
+The paired 95% intervals for frequency minus direct selection are [28.91, 33.41] points for coverage, [9.87, 12.71] for recall, [−5.69, −2.40] for precision and [4.38, 7.03] for micro F1. On requests that direct selection leaves unanswered or loses to format errors, frequency returns 9,328 correct and 16,658 incorrect answers. On requests answered by both, it corrects 248 errors and introduces 152.
+
+The [model breakdown](data/coverage_model.csv) distinguishes abstention from an invalid response. Direct selection ranks tools anew at each slot limit. With four-stage JEPA, pooling both policies, system accuracy falls from 40.24% at six slots to 38.80% at ten. The controlled and slot-limited studies also differ in validation, tie-breaking and budgets. We cannot isolate the effect of guaranteed access from these other differences.
+
 ### CPU demand per incoming request
 
 The same four-stage JEPA predictor serves 46.05% of requests under direct LLM selection and 74.56% under frequency-based selection. Weighting each workload’s median forecast CPU time by its call count and dividing by all incoming requests gives 97.9 and 157.4 µs per request, respectively. With single-stage JEPA the estimates are 28.4 and 45.5 µs. With the single-stage MLP they are 200.4 and 324.8 µs.
 
 For an illustrative mean budget of 100 µs per request, both policies fit with single-stage JEPA. Only direct selection fits with four-stage JEPA at the measured costs. The agent enforces the tool limit. We estimate CPU demand retrospectively, and timing variation matters near the threshold.
+
+### Choosing tools and predictors together
+
+| Selection | Predictor | CPU (µs/request) | Precision | Recall | Micro F1 |
+|---|---|---:|---:|---:|---:|
+| Direct LLM | JEPA | 28.42 | 46.55% | 28.94% | 35.69% |
+| Frequency | JEPA | 45.46 | 42.23% | 39.42% | 40.78% |
+| Direct LLM | JEPA (4) | 97.93 | 48.25% | 30.00% | 37.00% |
+
+At mean allowances of 50, 100, 150 and 200 µs, respectively, 2, 3, 4 and 5 combinations fit. Replacing workload medians with trial minima or maxima gives 87.98–112.57 µs for direct selection with four-stage JEPA. Under median costs, it meets 100 µs at 1, 2, 3 and 4 slots but exceeds it at 0, 6 and 10. Both single-stage JEPA combinations meet the budget at every tested limit. [Individual slot limits](data/slot_cost.csv) · [165 timing trials](data/timing_trials.csv) · [All 22 combinations](data/policy_outcomes.csv)
+
+If a correct answer earns one unit, an error costs κ and nonresponses have zero value, frequency and direct selection with four-stage JEPA tie at κ = 9,382 / 16,540 ≈ 0.567. Under the pooled 100 µs allowance, the highest-recall combinations for the two policies differ. Frequency with single-stage JEPA yields 7,834 more correct and 18,088 more wrong answers than direct selection with four-stage JEPA. Their tie moves to κ ≈ 0.433. Higher penalties favor direct selection in this comparison. These are illustrative valuations on this workload.
 
 ## RQ2. Cost and reliability of fallback prediction
 
@@ -93,7 +126,7 @@ For an illustrative mean budget of 100 µs per request, both policies fit with s
 
 Single-stage JEPA uses the least CPU time per forecast (61.26 µs) and answers 33.20% of fallback calls correctly. The single-stage MLP achieves the highest pooled accuracy among the eleven matched predictors (37.14%) at 435.39 µs per forecast. Four-stage JEPA reaches 35.62% at 211.71 µs. Ridge has the lowest fitting cost.
 
-[![Figure 4. CPU time and archived accuracy for eleven matched predictors.](docs/figure-4.png)](docs/figure-4.png)
+[![Figure 4. CPU time and archived accuracy for eleven matched predictors.](docs/cost.svg)](docs/cost.svg)
 
 **Figure 4.** Forecast CPU time on a logarithmic scale and pooled fallback accuracy. Each highlighted predictor achieves higher accuracy than every faster design. The suffix (4) indicates four stages.
 
@@ -129,6 +162,17 @@ The matrix crosses frequency-based and direct LLM selection, three language mode
 A **direct predictor** estimates the target required by the question from the available inputs. A **latent predictor** first predicts a compact representation and then decodes it to recover the target. PCA–MLP predicts principal components with a neural network. The joint-embedding predictive architecture (JEPA) learns the representation during training. On SimPhysQA, PCA–MLP reaches 48.98% accuracy, compared with 34.83% for Extra Trees, the strongest direct predictor, and 33.02% for JEPA.
 
 The [primary comparison](data/accuracy.csv) holds inputs, targets, answer rules and training splits fixed within each domain for five single-stage predictors, their four-stage counterparts and one mixed ensemble. The stages here refer to successive fits within a predictor. The six original pipelines use different inputs or targets and provide separate comparisons of complete answerers.
+
+**Paired accuracy differences.** We compare the highest observed single-stage accuracy within each family using the same fallback calls. Each group contains all repeated calls from a trajectory or scene.
+
+| Benchmark | First minus second | Groups with calls | Difference in points | 95% interval |
+|---|---|---:|---:|---:|
+| Plancraft | MLP − PCA–MLP | 289 | 1.16 | [−2.92, 5.19] |
+| ScienceWorld | Ridge − JEPA | 100 | 8.57 | [2.04, 15.22] |
+| CLEVRER | Extra Trees − PCA–MLP | 100 | 5.32 | [−2.65, 12.72] |
+| SimPhysQA | PCA–MLP − Extra Trees | 40 | 14.15 | [3.60, 25.71] |
+
+These [pointwise intervals](data/paired_main.csv) use 5,000 paired draws per dataset, conditional on the observed choices and fixed fits. They do not adjust for selecting the winners or for multiple comparisons. The intervals include zero for two of the three observed direct leads.
 
 ### Successive corrections and input representations
 
@@ -169,6 +213,10 @@ The [paired decoder comparison](data/load_decoder.csv) uses the same 800 questio
 
 With standardized ridge decoding, JEPA answers 273 of 800 tethered-load questions correctly. Only nine of its 200 forecasts meet the angular velocity tolerance. Two answer all four questions correctly, giving 1% joint accuracy. PCA–MLP answers 151 of 800 questions correctly and has 0% joint accuracy. The [property counts](data/properties.csv) also support a sensitivity analysis. If the fraction of angular velocity questions is *t* and the other three properties share the remaining weight equally, the JEPA advantage in percentage points is **100 × [146(1 − t)/3 − 24t] / 200**. The sign changes near 67%. This calculation reweights the observed outcomes. The acquisition policies were evaluated separately.
 
+**Scope of the reuse result.** The two latent predictors let us vary how the same codes are decoded. A direct state predictor could also reuse forecasts. The study does not compare the two families on reuse. With standardized ridge, the joint advantage on the load is 1.00 point [0.00, 2.50]. The observed JEPA joint rate exceeds the product of the four marginal success rates by 0.90 points [−0.09, 2.37]. Neither eight-coordinate predictor completes an inventory or arm state. Increasing the inventory width to 64 yields four complete forecasts for PCA–MLP and two for JEPA out of 704.
+
+**Error magnitude and wall latency.** In the original fallback study, Extra Trees and PCA–MLP both satisfy six of eleven distinct angular velocity questions. Their respective mean absolute errors are 0.0240 and 0.0285 rad/s and root mean squared errors are 0.0316 and 0.0406 rad/s. This sample differs from the 200 reuse states. On the load workload, median and 95th-percentile wall latencies are 63.5 and 100.8 µs for single-stage JEPA and 531.2 and 1,546.6 µs for the single-stage MLP.
+
 ### Separate synthetic timing control
 
 We trained and evaluated the local predictors in CPU-only GitHub Codespaces. We measured the cost of the single-stage physical JEPA separately on synthetic arrays that match the experimental dimensions.
@@ -183,6 +231,8 @@ We trained and evaluated the local predictors in CPU-only GitHub Codespaces. We 
 We report medians across five fresh processes per task on an Intel Core i7-8700 running Windows, Python 3.12.16 and NumPy 2.3.5. We set numerical libraries to one thread. Each fit uses 150 examples, eleven frames, eight latent coordinates, 64 hidden units, 120 epochs and batches of 32. Each timing averages 10,000 single-example predictions with native decoding after 100 warm-ups. Peak memory includes the Python process. The timings exclude simulation, feature extraction, network calls and scoring. They measure the predictor on this processor and cannot establish end-to-end deployment latency. The original Codespace runs did not log separate per-model resource costs.
 
 ## Reproducibility
+
+The [data guide](data/README.md) maps the manuscript tables to the archived aggregates and distinguishes reported estimates from quantities you can recalculate. The [interactive companion](https://thicckthonker.github.io/Tool-JEPA/) works without external scripts or fonts. Keep the files in `docs/` together for offline use.
 
 | Evidence | Files |
 |---|---|

@@ -224,7 +224,7 @@ for rule, gap in [("strict", .43), ("allow_surrounding_prose", -.05)]:
     check(round(predicted-direct, 2) == gap, rule)
 print("Controlled tool-selection replay verified.")
 
-# Reconstruct manuscript Tables 2 and 17 from archived counts and refit timings.
+# Reconstruct manuscript Tables 2 and 18 from archived counts and refit timings.
 def consistent(measured, reported):
     return isclose(measured, float(reported), rel_tol=1e-7, abs_tol=1e-7)
 
@@ -265,3 +265,94 @@ for r in outcomes:
         check(consistent(x, r[k]), (r["policy"], r["gate"], k))
     check("".join(f"<td>{x:.2f}%</td>" for x in metrics) in html, r)
 print("Matched CPU profiles, per-request estimates and answer reliability verified.")
+
+
+# Interactive companion. Match every displayed row to its aggregate export.
+metrics = json.loads(html.split('id="metrics">')[1].split('</script>')[0])
+def same_cell(a, b):
+    return str(a) == b if isinstance(a, str) else consistent(a, b)
+
+for name, entries in metrics.items():
+    archived = records(name)
+    check(len(entries) == len(archived), name)
+    for actual, expected in zip(entries, archived):
+        check(len(actual) == len(expected) and
+              all(same_cell(x, y) for x, y in zip(actual, expected.values())), (name, expected))
+check(len(set(tuple(row[:4]) for row in controls["study"])) == 126, "reuse conditions")
+check(len(metrics["properties"]) == len(properties), "property coverage")
+
+# Every configuration is scored over the same incoming requests, even if
+# acquisition failed. Timing and accuracy come from different experiments.
+trial_rows = records("timing_trials")
+check(len(trial_rows) == 165, "55 workloads with three trials each")
+bounds = [0., 0.]
+for w in workloads:
+    trials = [r for r in trial_rows if (r["predictor"], r["dataset"]) ==
+              (w["predictor"], w["dataset"])]
+    check(len(trials) == 3 and {int(t["rep"]) for t in trials} == {1,2,3}, w)
+    times = [float(t["forecast_cpu_us"]) for t in trials]
+    check(consistent(median(times), w["forecast_cpu_us"]), w)
+    if w["predictor"] == "boost_jepa":
+        for i, aggregate in enumerate((min, max)):
+            bounds[i] += aggregate(times) * int(w["direct_calls"]) / 83160
+check([round(v, 2) for v in bounds] == [87.98,112.57], bounds)
+
+cost = {(p['predictor'], side):float(p[side+'_cpu_us_per_request'])
+        for p in profiles for side in ('direct','frequency')}
+choices = {(r['predictor'], r['policy']):r for r in records('policy_outcomes')}
+check(len(choices) == 22 and choices.keys() == cost.keys(), "policy grid")
+for (model, side), r in choices.items():
+    p = policies["original_features",model,side]
+    n, ok, wrong, abstain, invalid, returned = (int(r[k]) for k in
+        ("n","correct","wrong","unanswered","invalid","returned"))
+    check(n == 83160 and ok == int(p['system_correct']), r)
+    check(n == returned + abstain + invalid and returned == ok + wrong, r)
+    check(int(r['fallback_correct']) == int(p['correct_calls']), r)
+    for field, ratio in zip(('coverage_pct','precision_pct','recall_pct','micro_F1_pct'),
+                            (returned/n, ok/returned, ok/n, 2*ok/(n+returned))):
+        check(consistent(100*ratio,r[field]), (r,field))
+check([sum(c <= b for c in cost.values()) for b in (50,100,150,200)] == [2,3,4,5], cost)
+for model,expected in (("boost_jepa",(9382,16540)),("single_jepa",(7834,18088))):
+    delta = tuple(int(choices[model,"frequency"][k])-int(choices["boost_jepa","direct"][k])
+                  for k in ("correct","wrong"))
+    check(delta == expected, delta)
+slots = records("slot_cost")
+split = records("slot_outcomes")
+check([int(s["slots"]) for s in slots] == [0,1,2,3,4,6,10] and len(split)==14, "slot grid")
+for s in slots:
+    pair = [x for x in split if x["budget"] == s["slots"]]
+    check({x["policy"] for x in pair} == {"direct","frequency"},s)
+    check(sum(int(x['calls']) for x in pair) == int(s['combined_calls']),s)
+    check(round(100*sum(int(x['correct']) for x in pair)/23760,2) ==
+          float(s['combined_jepa_system_pct']), s)
+for side in ("frequency","direct"):
+    for field in ("n","correct","wrong","invalid","unanswered","returned","calls","fallback_correct"):
+        check(sum(int(x[field]) for x in split if x["policy"]==side) ==
+              int(choices["boost_jepa",side][field]),(side,field))
+check([int(s["slots"]) for s in slots if float(s["direct_four_stage_jepa_cpu_us"]) <=100]
+      == [1,2,3,4], "slot sensitivity")
+check(abs(sum(float(s["direct_four_stage_jepa_cpu_us"]) for s in slots)/7
+          - cost["boost_jepa","direct"]) < .005, "pooled time")
+for r in records("coverage_model"):
+    coverage = 100*(1-(int(r["abstentions"])+int(r["format_errors"]))/int(r["requests"]))
+    check(round(coverage,2)==float(r["coverage_pct"]),r)
+for r in records("replay_domains"):
+    check(all(close(r[k],v) for k,v in zip("FDA",system(r["dataset"]))),r)
+for j,k in enumerate("FDA"):
+    check(close(sum(float(s[k]) for s in records("replay_slots"))/6,system()[j]), k)
+for j,expected in [(2,88.6),(1,84.3)]:
+    gap = system()[0]-system()[j]
+    physics = (system("SimPhysQA")[0]-system("SimPhysQA")[j])*100/990
+    check(round(100*physics/gap,1) == expected, "SimPhysQA share")
+pairs = records("paired_main")
+check(len(pairs)==7, "Table 24")
+for p in pairs:
+    if p["study"] == "replay":
+        values = dict(zip(["Frequency","Direct LLM","Predicted questions"],system()))
+    else:
+        values = {r[0].removeprefix("Single "):r[1+data["domains"].index(p["scope"])]
+                  for r in rows if r[0].startswith("Single ")}
+    estimate = float(p["estimate_pp"])
+    check(abs(values[p["first"]]-values[p["second"]]-estimate) <= .011,p)
+    check(float(p["low_pp"]) <= estimate <= float(p["high_pp"]),p)
+print("Verified the interactive data, 165 CPU timings, 22 combinations, slot counts and paired estimates.")
