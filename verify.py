@@ -223,3 +223,45 @@ for rule, gap in [("strict", .43), ("allow_surrounding_prose", -.05)]:
     _, direct, predicted = system(validation=rule)
     check(round(predicted-direct, 2) == gap, rule)
 print("Controlled tool-selection replay verified.")
+
+# Reconstruct manuscript Tables 2 and 17 from archived counts and refit timings.
+def consistent(measured, reported):
+    return isclose(measured, float(reported), rel_tol=1e-7, abs_tol=1e-7)
+
+
+workloads = records("cpu_workloads")
+profiles = records("cpu_matched")
+check(len(profiles) == len({p["predictor"] for p in profiles}) == 11, "matched fits")
+check(len(workloads) == 55, "workload count")
+for p in profiles:
+    name = p["predictor"]
+    group = [w for w in workloads if w["predictor"] == name]
+    check(len({w["dataset"] for w in group}) == 5, name)
+    check(all(int(w["direct_calls"]) + int(w["frequency_calls"]) == int(w["calls"])
+              for w in group), name)
+    n_calls = sum(int(w["calls"]) for w in group)
+    n_correct = sum(int(w["correct"]) for w in group)
+    check(n_calls == int(p["calls"]) == 100296 and n_correct == int(p["correct"]), name)
+    check(consistent(100 * n_correct / n_calls, p["accuracy_pct"]), name)
+    check(consistent(sum(float(w["fit_cpu_s"]) for w in group), p["fit_cpu_s"]), name)
+    check(consistent(max(float(w["peak_fit_MiB"]) for w in group), p["peak_fit_MiB"]), name)
+    for column, count, key in [("calls", n_calls, "forecast_cpu_us"),
+                               ("direct_calls", 38292, "direct_cpu_us_per_request"),
+                               ("frequency_calls", 62004, "frequency_cpu_us_per_request")]:
+        check(sum(int(w[column]) for w in group) == count, (name, column))
+        total = sum(float(w["forecast_cpu_us"]) * int(w[column]) for w in group)
+        check(consistent(total / (n_calls if column == "calls" else 83160), p[key]), (name, key))
+    cells = f'<td>{float(p["forecast_cpu_us"]):.2f}</td><td>{float(p["accuracy_pct"]):.2f}%</td>'
+    check(cells in html, name)
+
+outcomes = records("reliability")
+check(len(outcomes) == len({(r["gate"], r["policy"]) for r in outcomes}) == 4, "conditions")
+for r in outcomes:
+    n, ok, returned = (int(r[k]) for k in ("n", "correct", "returned"))
+    check(n == 83160 and returned + int(r["unanswered"]) + int(r["invalid"]) == n, r)
+    check(ok + int(r["wrong"]) == returned, r)
+    metrics = (100 * returned/n, 100 * ok/returned, 100 * ok/n, 200 * ok/(n+returned))
+    for k, x in zip(("coverage_pct", "precision_pct", "recall_pct", "micro_F1_pct"), metrics):
+        check(consistent(x, r[k]), (r["policy"], r["gate"], k))
+    check("".join(f"<td>{x:.2f}%</td>" for x in metrics) in html, r)
+print("Matched CPU profiles, per-request estimates and answer reliability verified.")
