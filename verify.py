@@ -188,3 +188,38 @@ threshold = other / (other-3*delta[2])
 check(.669 < threshold < .670, 'weighting crossover')
 print(f"Property totals verified. Equal-weight difference {100*sum(delta)/800:.2f} pp. "
       f"Angular velocity crossover {threshold:.2%}.")
+
+# Controlled replay. System accuracy uses all cases, independently of fallback reach.
+selection = {}
+for line in records("selection_replay"):
+    key_replay = (line["dataset"], line["budget"], line["uncommon_share_pct"], line["validation"])
+    scores = tuple(float(line[k]) for k in ("frequency_pct", "direct_llm_pct", "predicted_questions_pct"))
+    check(key_replay not in selection and all(0 <= v <= 100 for v in scores), key_replay)
+    selection[key_replay] = scores
+
+
+def system(dataset="pooled", budget="all", share="observed", validation="strict"):
+    return selection[dataset, budget, str(share), validation]
+
+
+sizes = {"Plancraft": 496, "ScienceWorld": 194, "CLEVRER": 200, "SimPhysQA": 100}
+check(len(selection) == 12 and sum(sizes.values()) * 6 * 3 * 2 == 35640, "replay cases")
+for dataset in [*sizes, "pooled"]:
+    row = "<th scope=\"row\">" + ("Pooled" if dataset == "pooled" else dataset) + "</th>"
+    check(row + "".join(f"<td>{x:.2f}%</td>" for x in system(dataset)) in html, dataset)
+for j in range(3):
+    pooled = sum(n * system(d)[j] for d, n in sizes.items()) / sum(sizes.values())
+    check(close(pooled, system()[j]), "replay pooling")
+    for share in (0, 25, 50, 75, 100):
+        values = system(share=share)
+        expected = ((100-share) * system(share=0)[j] + share * system(share=100)[j]) / 100
+        check(close(expected, values[j]), (share, j))
+        row = f'<th scope="row">{share}%</th>'
+        check(row + "".join(f"<td>{x:.2f}%</td>" for x in values) in html, share)
+change = [a-b for a, b in zip(system(share=100), system(share=0))]
+check([round(v-change[0], 2) for v in change[1:]] == [1.96, 1.68], "Figure 3")
+check([round(x, 2) for x in system(budget="1", share=100)] == [30.18, 30.77, 31.02], "one slot")
+for rule, gap in [("strict", .43), ("allow_surrounding_prose", -.05)]:
+    _, direct, predicted = system(validation=rule)
+    check(round(predicted-direct, 2) == gap, rule)
+print("Controlled tool-selection replay verified.")

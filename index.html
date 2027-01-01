@@ -1,4 +1,5 @@
 ---
 layout: null
 ---
-{% include_relative docs/index.html %}
+{% capture page_html %}{% include_relative docs/index.html %}{% endcapture %}
+{{ page_html | replace: 'src="figure-', 'src="docs/figure-' | replace: 'href="figure-', 'href="docs/figure-' }}
