@@ -27,7 +27,7 @@ function demo(focus=false){
   $('commit').disabled=false;
   $('commit').onclick=()=>{
    const message=id==='state'?'The state readout supplies the correct angular velocity of 0.430197 rad/s.':$('installed').checked?'The boundary check cannot measure angular velocity. A direct predictor returns 0.387407 rad/s, outside tolerance for 0.430197 rad/s.':'The boundary check cannot measure angular velocity. With no predictor available, the agent abstains.';
-   $('case').innerHTML='<span class="eyebrow">'+$(id).textContent+' selected</span><strong tabindex="-1" id="reveal">What is the angular velocity at one second?</strong><p>'+message+'</p><button id="reset">Try again ↺</button> <a href="overview.svg">Figure 1 ↗</a>';
+   $('case').innerHTML='<span class="eyebrow">'+$(id).textContent+' selected</span><strong tabindex="-1" id="reveal">What is the angular velocity at one second?</strong><p>'+message+'</p><button id="reset">Try again ↺</button> <a href="'+document.querySelector('a[href$="overview.svg"]').href+'">Figure 1 ↗</a>';
    $('reset').onclick=()=>demo(true);$('reveal').focus({preventScroll:true});
   }
  }
