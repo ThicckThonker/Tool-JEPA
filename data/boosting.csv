@@ -1,0 +1,5 @@
+dataset,extra_trees_pp,ridge_pp,mlp_pp,pca_mlp_pp,jepa_pp,jepa_fixed,jepa_lost,jepa_ci_low_pp,jepa_ci_high_pp,jepa_system_pp
+Plancraft,0.32,-0.63,-4.04,-2.95,2.75,1994,572,0.64,5.02,1.71
+ScienceWorld,-0.89,0.00,1.90,1.24,1.68,1086,726,-2.79,6.14,1.10
+CLEVRER,0.31,0.03,1.45,2.35,2.71,1128,486,-0.92,6.50,1.91
+SimPhysQA,1.57,0.00,-0.35,-2.62,0.12,76,72,-4.43,4.52,0.02

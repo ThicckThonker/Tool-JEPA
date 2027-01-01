@@ -1,0 +1,5 @@
+dataset,stage_sequence,mixed_pct,jepa_four_stage_pct,mixed_minus_jepa_pp,ci_low_pp,ci_high_pp
+Plancraft,R J J J,21.37,31.42,-10.05,-15.40,-4.64
+ScienceWorld,R T T T,70.35,61.98,8.38,1.18,15.71
+CLEVRER,T R R R,28.30,21.24,7.06,0.17,13.87
+SimPhysQA,arm: T M R R | load: T T T T,36.40,33.14,3.26,-4.32,11.42
