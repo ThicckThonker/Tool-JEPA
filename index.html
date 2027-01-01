@@ -2,4 +2,4 @@
 layout: null
 ---
 {% capture page_html %}{% include_relative docs/index.html %}{% endcapture %}
-{{ page_html | replace: 'src="figure-', 'src="docs/figure-' | replace: 'href="figure-', 'href="docs/figure-' | replace: 'src="site.js', 'src="docs/site.js' | replace: 'href="style.css', 'href="docs/style.css' | replace: 'href="overview.svg', 'href="docs/overview.svg' | replace: 'href="protocol.svg', 'href="docs/protocol.svg' | replace: 'href="shift.svg', 'href="docs/shift.svg' | replace: 'href="cost.svg', 'href="docs/cost.svg' }}
+{{ page_html | replace: 'src="figure-', 'src="docs/figure-' | replace: 'href="figure-', 'href="docs/figure-' | replace: 'src="site.js?v=results-1', 'src="docs/site.js?v=results-2' | replace: 'href="style.css', 'href="docs/style.css' | replace: 'href="overview.svg', 'href="docs/overview.svg' | replace: 'href="protocol.svg', 'href="docs/protocol.svg' | replace: 'href="shift.svg', 'href="docs/shift.svg' | replace: 'href="cost.svg', 'href="docs/cost.svg' }}
