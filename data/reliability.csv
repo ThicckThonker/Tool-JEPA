@@ -1,0 +1,5 @@
+policy,gate,predictor,n,correct,wrong,unanswered,invalid,calls,fallback_correct,returned,coverage_pct,precision_pct,recall_pct,micro_F1_pct
+direct,abstain_on_fallback,boost_jepa,83160,10544,2194,62332,8090,0,0,12738,15.3174603,82.775946,12.6791727,21.9900311
+direct,fallback_allowed,boost_jepa,83160,24950,26756,23364,8090,38292,13918,51706,62.1765272,48.2535876,30.002405,36.9996886
+frequency,abstain_on_fallback,boost_jepa,83160,11928,2904,68328,0,0,0,14832,17.8354978,80.420712,14.3434343,24.3448445
+frequency,fallback_allowed,boost_jepa,83160,34332,43296,5532,0,62004,21804,77628,93.3477633,44.2263101,41.2842713,42.7046795
